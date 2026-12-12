@@ -39,8 +39,8 @@
     45%{transform:scale(1) rotate(0)}75%{opacity:1}100%{opacity:0;transform:scale(1.05) translateY(-24px)}}
   /* 操作帯 */
   #band{position:fixed;left:0;right:0;bottom:0;height:19%;min-height:104px;z-index:7;display:none;
-    background:linear-gradient(rgba(46,74,122,.0),rgba(46,74,122,.38));
-    border-top:3px dashed rgba(255,248,236,.65);
+    background:linear-gradient(rgba(46,74,122,.0),rgba(46,74,122,.22));
+    pointer-events:none;
     color:#fff8ec;font-weight:900;text-shadow:1px 1px 0 #2e4a7a}
   #band .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-around;
     font-size:17px;pointer-events:none;padding-bottom:env(safe-area-inset-bottom)}
@@ -87,7 +87,7 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
-<div id="version-label">v4</div>
+<div id="version-label">v5</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -583,10 +583,10 @@ addEventListener('keydown', e=>{
   else if(e.key==='ArrowUp' || e.key===' ' || e.key==='w'){ jump(); e.preventDefault(); }
 });
 let touch = null;
-const band = $('band');
+const band = document.body;   // v5：画面全体が操作領域
 band.addEventListener('pointerdown', e=>{
+  if(state!=='play' || e.target.closest('button')) return;
   touch = {x:e.clientX, y:e.clientY, t:performance.now(), moved:false};
-  band.setPointerCapture(e.pointerId);
   // 90ms以内にスライドしなければジャンプ（指を離すまで待たない）
   const tk = touch;
   setTimeout(()=>{ if(touch===tk && !tk.moved) jump(); }, 90);
@@ -632,7 +632,7 @@ function animate(){
     spawnTimer -= dt;
     if(spawnTimer<=0){
       spawnObstacle();
-      spawnTimer = rand(15,23) / speed * 1.0;   // 距離ベースの間隔
+      spawnTimer = rand(19,29) / (speed*1.75);   // v5：背景同速化に合わせ間隔維持＋少し緩和
     }
     appleTimer -= dt;
     if(appleTimer<=0){ spawnApples(); appleTimer = rand(3.2,6.0); }
@@ -675,7 +675,7 @@ function animate(){
       o.mesh.rotation.x += o.spin*dt;
       o.mesh.rotation.z += o.spin*0.7*dt;
     } else {
-      o.mesh.position.z += dz;
+      o.mesh.position.z += bgDz;
       if(o.type==='rabbit')
         o.mesh.position.y = Math.abs(Math.sin(t*9+o.phase))*0.35;
       if(o.type==='hunter')
@@ -704,7 +704,7 @@ function animate(){
   // リンゴ
   for(let i=apples.length-1;i>=0;i--){
     const a = apples[i];
-    a.mesh.position.z += dz;
+    a.mesh.position.z += bgDz;
     a.mesh.rotation.y += dt*4;
     a.mesh.position.y = 1.15 + Math.sin(t*5+a.phase)*0.14;
     if(a.mesh.position.z > KILL_Z){ scene.remove(a.mesh); apples.splice(i,1); continue; }
