@@ -79,7 +79,7 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
-<div id="version-label">v2</div>
+<div id="version-label">v3</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -597,10 +597,11 @@ function animate(){
 
   /* --- ベルトコンベア：世界が流れる --- */
   const dz = speed*dt;
-  groundTex.offset.y += dz*1.08/ (190/26);
-  pathTex.offset.y   += dz*1.08/ (190/30);
+  const bgDz = dz*1.75;   // v3：背景は矛盾上等で高速スクロール
+  groundTex.offset.y += bgDz/ (190/26);
+  pathTex.offset.y   += bgDz/ (190/30);
   for(const tr of trees){
-    tr.position.z += dz;
+    tr.position.z += bgDz;
     if(tr.position.z > 12){
       tr.position.z = SPAWN_Z - rand(0,8);
       tr.position.x = (tr.position.x<0?-1:1) * (Math.random()<0.16 ? rand(4.1,4.8) : rand(5.6,15));
@@ -670,7 +671,7 @@ function animate(){
     vy -= 30*dt; playerY += vy*dt;
     if(playerY<=0){ playerY=0; vy=0; grounded=true; landSquash=1; spawnDust(playerX,0.15,0.3,1.1); }
   }
-  const runFreq = 6 + speed*0.42;               // 爆速ほど手足が回る
+  const runFreq = 9 + speed*0.62;               // v3：アニメだけ俊敏に
   runPhase += dt * runFreq * (state==='over' ? 0.25 : 1);
   const sw = Math.sin(runPhase), sw2 = Math.sin(runPhase+Math.PI);
   const amp = state==='over' ? 0.15 : 1.25;      // 大げさな振り
@@ -723,7 +724,7 @@ function animate(){
   }
   for(let i=dusts.length-1;i>=0;i--){
     const d = dusts[i]; d.t += dt;
-    d.mesh.position.z += dz*0.85;
+    d.mesh.position.z += bgDz*0.85;
     d.mesh.position.y += dt*0.7;
     const k = 1 + d.t*2.2;
     d.mesh.scale.set(k,k,k);
@@ -762,7 +763,7 @@ function animate(){
   if(lineMat.opacity>0.01){
     const pos = speedLines.geometry.attributes.position;
     for(let i=0;i<pos.count;i++){
-      let z = pos.getZ(i) + (speed*2.1+14)*dt;
+      let z = pos.getZ(i) + (speed*3.2+18)*dt;
       if(z>5) z = -40;
       pos.setZ(i,z);
     }
