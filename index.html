@@ -59,6 +59,9 @@
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8}
   #vignette{ position:fixed; inset:0; pointer-events:none; opacity:0; z-index:5;
     background:radial-gradient(ellipse at center, transparent 52%, rgba(20,30,20,.55) 100%); }
+  #version-label{ position:fixed; top:8px; left:10px; z-index:6; font-size:12px;
+    font-weight:700; color:rgba(255,255,255,.75); text-shadow:0 1px 3px rgba(0,0,0,.5);
+    pointer-events:none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -76,6 +79,7 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
+<div id="version-label">v2</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
