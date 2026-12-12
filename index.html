@@ -57,6 +57,8 @@
   #over-best{font-size:15px;font-weight:700;color:#6e4520}
   #earring{font-size:19px;font-weight:900;color:#5e3b1b;line-height:1.8}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8}
+  #vignette{ position:fixed; inset:0; pointer-events:none; opacity:0; z-index:5;
+    background:radial-gradient(ellipse at center, transparent 52%, rgba(20,30,20,.55) 100%); }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -74,7 +76,8 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
-<div id="band"><div class="hint"><span>◀ スライド ▶</span><span>タップでジャンプ！</span></div></div>
+<div id="vignette"></div>
+<div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
 <div id="title" class="overlay">
   <div class="card">
@@ -107,7 +110,7 @@ let state = 'title';           // title / play / over
 let speed = 0, baseSpeed = 15, distance = 0, elapsed = 0;
 let gap = 0.75;                // くまとの距離 0..1
 let lane = 1, playerX = 0, playerY = 0, vy = 0, grounded = true;
-let invincible = 0, shake = 0, slowTimer = 0, boostTimer = 0, runPhase = 0;
+let invincible = 0, shake = 0, slowTimer = 0, boostTimer = 0, runPhase = 0, landSquash = 0, camX = 0;
 let spawnTimer = 0, appleTimer = 3;
 let best = Number(localStorage.getItem('moriKumaBest') || 0);
 
@@ -361,7 +364,7 @@ function init(){
   scene.background = new THREE.Color(0xbfe3f2);
   scene.fog = new THREE.Fog(0xcfe8d8, 34, 82);
   camera = new THREE.PerspectiveCamera(66, innerWidth/innerHeight, 0.1, 220);
-  camera.position.set(0, 5.4, 9.5);
+  camera.position.set(0, 7.6, 10.8);
   renderer = new THREE.WebGLRenderer({antialias:true});
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -530,20 +533,19 @@ const band = $('band');
 band.addEventListener('pointerdown', e=>{
   touch = {x:e.clientX, y:e.clientY, t:performance.now(), moved:false};
   band.setPointerCapture(e.pointerId);
+  // 90ms以内にスライドしなければジャンプ（指を離すまで待たない）
+  const tk = touch;
+  setTimeout(()=>{ if(touch===tk && !tk.moved) jump(); }, 90);
 });
 band.addEventListener('pointermove', e=>{
   if(!touch) return;
   const dx = e.clientX - touch.x;
-  if(Math.abs(dx) > 42){
+  if(Math.abs(dx) > 26){
     moveLane(dx>0 ? 1 : -1);
     touch.x = e.clientX; touch.moved = true;
   }
 });
-band.addEventListener('pointerup', e=>{
-  if(!touch) return;
-  if(!touch.moved && performance.now()-touch.t < 350) jump();
-  touch = null;
-});
+band.addEventListener('pointerup', ()=>{ touch = null; });
 band.addEventListener('pointercancel', ()=>{ touch = null; });
 $('start-btn').addEventListener('click', startGame);
 $('retry-btn').addEventListener('click', startGame);
@@ -591,13 +593,13 @@ function animate(){
 
   /* --- ベルトコンベア：世界が流れる --- */
   const dz = speed*dt;
-  groundTex.offset.y -= dz/ (190/26);
-  pathTex.offset.y   -= dz/ (190/30);
+  groundTex.offset.y += dz*1.08/ (190/26);
+  pathTex.offset.y   += dz*1.08/ (190/30);
   for(const tr of trees){
     tr.position.z += dz;
     if(tr.position.z > 12){
       tr.position.z = SPAWN_Z - rand(0,8);
-      tr.position.x = (tr.position.x<0?-1:1) * rand(5.6,15);
+      tr.position.x = (tr.position.x<0?-1:1) * (Math.random()<0.16 ? rand(4.1,4.8) : rand(5.6,15));
     }
   }
   // 障害物
@@ -652,17 +654,17 @@ function animate(){
       scene.remove(a.mesh); apples.splice(i,1);
       gap = Math.min(1, gap + 0.17);
       boostTimer = 1.3;
-      popText(pick(['加速！🍎','シャキーン！','もぐもぐ加速！']), '#d92b1f');
+      popText(pick(['加速！🍎','シャキーン！','もぐもぐ加速！','スタコラサッサ！']), '#d92b1f');
       spawnParticles(new THREE.Vector3(playerX,1.6,0), 0xffd94d, 20, 2.4, 0.10, 0.8, -2, 3.5);
       spawnParticles(new THREE.Vector3(playerX,1.6,0), 0xff8fa3, 12, 2.0, 0.09, 0.9, -2, 3);
     }
   }
 
   /* --- お嬢さんの動き --- */
-  playerX += (LANES[lane]-playerX) * Math.min(1, dt*11);
+  playerX += (LANES[lane]-playerX) * Math.min(1, dt*16);
   if(!grounded){
     vy -= 30*dt; playerY += vy*dt;
-    if(playerY<=0){ playerY=0; vy=0; grounded=true; spawnDust(playerX,0.15,0.3,1.1); }
+    if(playerY<=0){ playerY=0; vy=0; grounded=true; landSquash=1; spawnDust(playerX,0.15,0.3,1.1); }
   }
   const runFreq = 6 + speed*0.42;               // 爆速ほど手足が回る
   runPhase += dt * runFreq * (state==='over' ? 0.25 : 1);
@@ -674,10 +676,13 @@ function animate(){
   if(!grounded){ gLegL.rotation.x=-0.9; gLegR.rotation.x=0.7; gArmL.rotation.x=-2.4; gArmR.rotation.x=-2.0; }
   const bob = grounded ? Math.abs(Math.cos(runPhase))*0.22 : 0;
   girl.position.set(playerX, playerY + bob, 0);
-  girl.rotation.x = state==='over' ? 0 : -0.16;              // 前傾（綺麗なフォーム）
+  const spdN = Math.max(0, Math.min(1,(speed-14)/20));       // 速度0..1
+  girl.rotation.x = state==='over' ? 0 : -0.16 - spdN*0.24;  // 前傾は速度連動（フォームは崩れない）
   girl.rotation.z = (LANES[lane]-playerX) * -0.14;           // レーン移動で傾く
-  gDress.rotation.x = Math.sin(runPhase*2)*0.10;
-  gHair.rotation.x = -0.25 + Math.sin(runPhase*2+1)*0.14;    // 髪なびく
+  gDress.rotation.x = -spdN*0.42 + Math.sin(runPhase*2)*0.10;  // スカートが後ろにたなびく
+  gHair.rotation.x = -0.25 - spdN*0.5 + Math.sin(runPhase*2+1)*0.14;  // 髪なびく
+  landSquash = Math.max(0, landSquash - dt*6);
+  girl.scale.set(1+landSquash*0.10, 1-landSquash*0.14, 1+landSquash*0.10);
   girl.visible = !(invincible>0 && Math.floor(t*14)%2===0);  // 無敵点滅
 
   /* --- くまさんの動き --- */
@@ -709,7 +714,7 @@ function animate(){
   dustTimer -= dt;
   if(state==='play' && dustTimer<=0){
     dustTimer = 0.045;
-    spawnDust(bear.position.x+rand(-0.9,0.9), 0.25, bear.position.z+1.6, 1.5);
+    spawnDust(bear.position.x+rand(-0.9,0.9), 0.25, bear.position.z+1.6, 1.5+(1-gap)*1.8);
     if(grounded) spawnDust(playerX, 0.12, 0.7, 0.75);
   }
   for(let i=dusts.length-1;i>=0;i--){
@@ -732,15 +737,18 @@ function animate(){
   }
 
   /* --- カメラ：FOV・微振動・シェイク --- */
-  const targetFov = state==='play' ? 66 + Math.min(20,(speed-14)*0.85) + (boostTimer>0?7:0) : 66;
+  const targetFov = state==='play' ? 66 + Math.min(20,(speed-14)*0.85) + (boostTimer>0?7:0) + (boostTimer>1.0?6:0) : 66;
   camera.fov += (targetFov-camera.fov)*Math.min(1,dt*3);
   camera.updateProjectionMatrix();
   shake = Math.max(0, shake - dt*1.6);
   const vib = state==='play' ? 0.035 + speed*0.0016 : 0.012;
-  camera.position.x = playerX*0.42 + (Math.random()-0.5)*(vib+shake*0.5);
-  camera.position.y = 5.4 + Math.sin(runPhase)*0.07 + (Math.random()-0.5)*(vib+shake*0.5);
-  camera.position.z = 9.5;
-  camera.lookAt(playerX*0.55, 1.55, -7);
+  camX += (playerX*0.42-camX)*Math.min(1,dt*5);   // 遅延追従
+  camera.position.x = camX + (Math.random()-0.5)*(vib+shake*0.5);
+  document.getElementById('vignette').style.opacity =
+    state==='play' ? Math.max(0,Math.min(0.6,(speed-16)*0.03)) : 0;
+  camera.position.y = 7.6 + Math.sin(runPhase)*0.07 + (Math.random()-0.5)*(vib+shake*0.5);
+  camera.position.z = 10.8;
+  camera.lookAt(playerX*0.55, 1.2, -8);
   camera.rotation.z += (LANES[lane]-playerX)*-0.012 + (Math.random()-0.5)*shake*0.05;
 
   /* --- 速度線 --- */
