@@ -69,6 +69,12 @@
   #version-label{ position:fixed; top:8px; left:10px; z-index:6; font-size:12px;
     font-weight:700; color:rgba(255,255,255,.75); text-shadow:0 1px 3px rgba(0,0,0,.5);
     pointer-events:none; }
+  #wipe-frame{position:fixed;right:10px;top:118px;width:26vw;max-width:150px;height:34vh;
+    border:3px solid #5e3b1b;border-radius:12px;z-index:6;pointer-events:none;display:none;
+    box-shadow:0 6px 18px rgba(46,32,16,.4)}
+  #wipe-frame .tag{position:absolute;left:0;right:0;bottom:0;text-align:center;
+    font-size:12px;font-weight:900;color:#fff8ec;background:rgba(94,59,27,.72);
+    border-radius:0 0 9px 9px;padding:2px 0}
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -87,7 +93,8 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
-<div id="version-label">v6</div>
+<div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
+<div id="version-label">v7</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -117,13 +124,14 @@ import * as THREE from 'three';
 /* ================= 基本 ================= */
 const LANES = [-2.3, 0, 2.3];
 const SPAWN_Z = -78, KILL_Z = 11;
-let scene, camera, renderer, clock;
+let scene, camera, renderer, clock, wipeCam;
 let state = 'title';           // title / play / over
 let speed = 0, baseSpeed = 15, distance = 0, elapsed = 0;
 let gap = 0.75;                // くまとの距離 0..1
 let lane = 1, playerX = 0, playerY = 0, vy = 0, grounded = true;
 let invincible = 0, shake = 0, slowTimer = 0, boostTimer = 0, runPhase = 0, landSquash = 0, camX = 0;
 let spawnTimer = 0, appleTimer = 3, landmarkTimer = 6, nextCheckpoint = 500;
+let bearBoost = 0, bearBoostPending = -1, appleMissCooldown = 0;
 let best = Number(localStorage.getItem('moriKumaBest') || 0);
 
 const $ = id => document.getElementById(id);
@@ -389,6 +397,7 @@ function init(){
   scene.fog = new THREE.Fog(0xcfe8d8, 34, 82);
   camera = new THREE.PerspectiveCamera(66, innerWidth/innerHeight, 0.1, 220);
   camera.position.set(0, 7.6, 10.8);
+  wipeCam = new THREE.PerspectiveCamera(58, 0.62, 0.1, 220);
   renderer = new THREE.WebGLRenderer({antialias:true});
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -461,6 +470,7 @@ function resetRun(){
   distance = 0; elapsed = 0; gap = 0.75; lane = 1; playerX = 0; nextCheckpoint = 500; landmarkTimer = 5;
   playerY = 0; vy = 0; grounded = true; invincible = 0; shake = 0;
   slowTimer = 0; boostTimer = 0; spawnTimer = 1.2; appleTimer = 2.5;
+  bearBoost = 0; bearBoostPending = -1; appleMissCooldown = 0;
   baseSpeed = 15; speed = 0;
   earringMesh.visible = false;
   girl.visible = true; bear.visible = true;
@@ -473,6 +483,7 @@ function startGame(){
   $('over').style.display = 'none';
   $('hud').style.display = 'block';
   $('band').style.display = 'block';
+  $('wipe-frame').style.display = 'block';
   popText('スタコラサッサ！', '#2e4a7a');
 }
 function gameOver(){
@@ -494,6 +505,7 @@ function gameOver(){
   setTimeout(()=>{
     $('hud').style.display = 'none';
     $('band').style.display = 'none';
+    $('wipe-frame').style.display = 'none';
     $('over').style.display = 'flex';
   }, 1500);
 }
@@ -639,6 +651,12 @@ function animate(){
     distance += speed*dt;
     // くまはじわじわ迫る（時間が経つほど速く）
     gap -= dt * (0.011 + elapsed*0.00045);
+    if(appleMissCooldown>0) appleMissCooldown -= dt;
+    if(bearBoostPending>0){
+      bearBoostPending -= dt;
+      if(bearBoostPending<=0){ bearBoost = 2.6; popText('くまさん加速！🐻💨', '#c0451f'); }
+    }
+    if(bearBoost>0){ bearBoost -= dt; gap -= dt*0.055; }   // 二足歩行で詰めてくる
     if(invincible>0) invincible -= dt;
 
     spawnTimer -= dt;
@@ -720,6 +738,13 @@ function animate(){
     a.mesh.rotation.y += dt*4;
     a.mesh.position.y = 1.15 + Math.sin(t*5+a.phase)*0.14;
     if(a.mesh.position.z > KILL_Z){ scene.remove(a.mesh); apples.splice(i,1); continue; }
+    if(state==='play' && !a.taken && !a.passed && a.mesh.position.z > 1.6){
+      a.passed = true;
+      if(appleMissCooldown<=0 && bearBoost<=0 && bearBoostPending<0){
+        appleMissCooldown = 4;
+        bearBoostPending = 0.6 + gap*3.2;   // 距離が遠いほど、くまが気づくまで時間がかかる
+      }
+    }
     if(state==='play' && !a.taken &&
        Math.abs(a.mesh.position.z) < 1.0 &&
        Math.abs(a.mesh.position.x - playerX) < 1.15 &&
@@ -782,13 +807,27 @@ function animate(){
   bear.position.x += (bearX-bear.position.x)*Math.min(1,dt*4);
   bear.position.z += (bearZ-bear.position.z)*Math.min(1,dt*3);
   const gallop = runPhase*0.92;
+  // メイン画面では、よほど近づいた時だけくまが見える（タイトル/捕獲時は表示）
+  bear.visible = state!=='play' || gap < 0.24;
+  const biped = bearBoost>0 && state==='play';
   const bAmp = state==='over' ? 0.12 : 0.95;
   bLegs[0].rotation.x = Math.sin(gallop)*bAmp;               // 前脚ペア
   bLegs[1].rotation.x = Math.sin(gallop+0.35)*bAmp;
   bLegs[2].rotation.x = Math.sin(gallop+Math.PI)*bAmp;       // 後脚ペア
   bLegs[3].rotation.x = Math.sin(gallop+Math.PI+0.35)*bAmp;
-  bBody.position.y = 1.55 + Math.abs(Math.sin(gallop))*0.30*(state==='over'?0.2:1);
-  bBody.rotation.x = Math.sin(gallop)*0.10*(state==='over'?0.2:1);
+  if(biped){
+    // 二足歩行：体を起こして前脚を腕のように振る
+    bBody.position.y += (2.15 - bBody.position.y)*Math.min(1,dt*6);
+    bBody.rotation.x += (-0.95 - bBody.rotation.x)*Math.min(1,dt*6);
+    bLegs[0].rotation.x = Math.sin(gallop*1.15)*1.15 - 0.5;
+    bLegs[1].rotation.x = Math.sin(gallop*1.15+Math.PI)*1.15 - 0.5;
+    bLegs[2].rotation.x = Math.sin(gallop*1.15+Math.PI)*1.0;
+    bLegs[3].rotation.x = Math.sin(gallop*1.15)*1.0;
+    bHead.rotation.x = 0.85;
+  } else {
+    bBody.position.y = 1.55 + Math.abs(Math.sin(gallop))*0.30*(state==='over'?0.2:1);
+    bBody.rotation.x = Math.sin(gallop)*0.10*(state==='over'?0.2:1);
+  }
   bHead.rotation.x = Math.sin(gallop+0.6)*0.13;
   bHead.rotation.z = Math.sin(t*1.7)*0.06;
   if(state==='over'){
@@ -856,6 +895,31 @@ function animate(){
   }
 
   renderer.render(scene, camera);
+
+  /* --- くま視点ワイプ（v7） --- */
+  if(state==='play'){
+    const wf = $('wipe-frame').getBoundingClientRect();
+    const dpr = renderer.getPixelRatio();
+    const wx = wf.left, wy = innerHeight - wf.bottom, ww = wf.width, wh = wf.height;
+    // くまの目線：距離が遠いほど後方から。お嬢さんは近づいた時だけ見える
+    wipeCam.aspect = ww/wh; wipeCam.updateProjectionMatrix();
+    wipeCam.position.set(playerX*0.85 + Math.sin(gallop)*0.12,
+                         2.7 + Math.abs(Math.sin(gallop))*0.22,
+                         2.4 + gap*15);
+    wipeCam.lookAt(playerX, 1.7, -12);
+    wipeCam.rotation.z += Math.sin(gallop)*0.03;
+    const girlWas = girl.visible, bearWas = bear.visible;
+    girl.visible = gap < 0.52;
+    bear.visible = false;
+    renderer.setScissorTest(true);
+    renderer.setScissor(wx, wy, ww, wh);
+    renderer.setViewport(wx, wy, ww, wh);
+    renderer.clearDepth();
+    renderer.render(scene, wipeCam);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+    girl.visible = girlWas; bear.visible = bearWas;
+  }
 }
 init();
 
