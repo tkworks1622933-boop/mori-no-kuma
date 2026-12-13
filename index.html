@@ -17,13 +17,13 @@
   #dist{font-size:34px;font-weight:900;color:#fff8ec;letter-spacing:.04em;
     text-shadow:2px 2px 0 #5e3b1b,-1px -1px 0 #5e3b1b,1px -1px 0 #5e3b1b,-1px 1px 0 #5e3b1b}
   #dist small{font-size:17px}
-  #kmh{position:absolute;top:calc(10px + env(safe-area-inset-top));right:14px;text-align:right;
+  #kmh{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(min(24vw,140px) + 24px);text-align:right;
     font-size:30px;font-weight:900;color:#fff8ec;letter-spacing:.03em;
     text-shadow:2px 2px 0 #5e3b1b,-1px -1px 0 #5e3b1b,1px -1px 0 #5e3b1b,-1px 1px 0 #5e3b1b}
   #kmh small{font-size:14px}
   #best{font-size:13px;font-weight:700;color:#fff8ec;text-shadow:1px 1px 0 #5e3b1b}
   /* くま接近ゲージ */
-  #gap-wrap{margin-top:6px;display:flex;align-items:center;gap:6px;max-width:340px}
+  #gap-wrap{margin-top:6px;display:flex;align-items:center;gap:6px;max-width:57%}
   #gap-wrap .face{font-size:20px;filter:drop-shadow(1px 1px 0 rgba(94,59,27,.6))}
   #gap-bar{flex:1;height:14px;border:2px solid #5e3b1b;border-radius:8px;background:rgba(255,248,236,.75);overflow:hidden}
   #gap-fill{height:100%;width:75%;background:linear-gradient(90deg,#c0451f,#e8a33d,#7ac74f);border-radius:6px;transition:width .15s}
@@ -69,7 +69,7 @@
   #version-label{ position:fixed; top:8px; left:10px; z-index:6; font-size:12px;
     font-weight:700; color:rgba(255,255,255,.75); text-shadow:0 1px 3px rgba(0,0,0,.5);
     pointer-events:none; }
-  #wipe-frame{position:fixed;right:10px;top:118px;width:26vw;max-width:150px;height:34vh;
+  #wipe-frame{position:fixed;right:10px;top:calc(52px + env(safe-area-inset-top));width:24vw;max-width:140px;height:27vh;
     border:3px solid #5e3b1b;border-radius:12px;z-index:6;pointer-events:none;display:none;
     box-shadow:0 6px 18px rgba(46,32,16,.4)}
   #wipe-frame .tag{position:absolute;left:0;right:0;bottom:0;text-align:center;
@@ -94,7 +94,7 @@
 <div id="flash"></div>
 
 <div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
-<div id="version-label">v8</div>
+<div id="version-label">v9</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
