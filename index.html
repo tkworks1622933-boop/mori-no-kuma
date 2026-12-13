@@ -87,7 +87,7 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
-<div id="version-label">v5</div>
+<div id="version-label">v6</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -149,18 +149,26 @@ function cyl(rt,rb,h,color,x=0,y=0,z=0,seg=10){
 }
 
 /* ================= お嬢さん ================= */
-let girl, gArmL, gArmR, gLegL, gLegR, gDress, gHair;
+let girl, gArmL, gArmR, gLegL, gLegR, gDress, gHair, gElbowL, gElbowR, gKneeL, gKneeR;
 function buildGirl(){
   girl = new THREE.Group();
   const skin=0xffd9b8, dress=0x2e4a7a, apron=0xfff6e3, hair=0x6e4520, shoe=0xc0451f;
   // 脚（股関節ピボット）
   const mkLeg = side => {
     const hip = new THREE.Group(); hip.position.set(0.17*side, 1.02, 0);
-    hip.add(cyl(0.10,0.085,0.78,skin,0,-0.39,0));
-    hip.add(box(0.17,0.12,0.34,shoe,0,-0.80,-0.07));   // 靴
-    girl.add(hip); return hip;
+    hip.add(cyl(0.115,0.085,0.46,skin,0,-0.23,0));        // 太もも（テーパー）
+    const knee = new THREE.Group(); knee.position.set(0,-0.46,0);
+    knee.add(ball(0.085,skin,0,0,0));                     // 膝
+    knee.add(cyl(0.08,0.055,0.40,skin,0,-0.20,0));        // ふくらはぎ
+    knee.add(cyl(0.06,0.055,0.16,0xffffff,0,-0.44,0));    // 白い靴下
+    const foot = cone(0.085,0.34,shoe,0,-0.56,-0.10,8);   // つま先ポイントの靴
+    foot.rotation.x = -Math.PI/2 + 0.35; foot.scale.set(1,1,0.62);
+    knee.add(foot);
+    hip.add(knee);
+    girl.add(hip); return {hip, knee};
   };
-  gLegL = mkLeg(-1); gLegR = mkLeg(1);
+  ({hip:gLegL, knee:gKneeL} = mkLeg(-1));
+  ({hip:gLegR, knee:gKneeR} = mkLeg(1));
   // ドレス（大きく広がるスカート）
   gDress = cone(0.78, 1.05, dress, 0, 1.28, 0, 14);
   girl.add(gDress);
@@ -170,14 +178,18 @@ function buildGirl(){
   // 腕（肩ピボット）
   const mkArm = side => {
     const sh = new THREE.Group(); sh.position.set(0.40*side, 2.18, 0);
-    sh.add(ball(0.17,dress,0,0.02,0));                    // パフスリーブ
-    const arm = cyl(0.085,0.075,0.72,skin,0,-0.36,0);
-    sh.add(arm);
-    sh.add(ball(0.11,skin,0,-0.74,0));                    // 手
-    sh.rotation.z = 0.35*side;
-    girl.add(sh); return sh;
+    sh.add(ball(0.175,dress,0,0.02,0,1,0.9,1));           // パフスリーブ
+    sh.add(cyl(0.085,0.068,0.36,skin,0,-0.18,0));         // 上腕
+    const elbow = new THREE.Group(); elbow.position.set(0,-0.36,0);
+    elbow.add(ball(0.068,skin,0,0,0));                    // 肘
+    elbow.add(cyl(0.065,0.05,0.34,skin,0,-0.17,0));       // 前腕
+    elbow.add(ball(0.095,skin,0,-0.38,0,0.85,1.15,0.85)); // 手
+    sh.add(elbow);
+    sh.rotation.z = 0.30*side;
+    girl.add(sh); return {sh, elbow};
   };
-  gArmL = mkArm(-1); gArmR = mkArm(1);
+  ({sh:gArmL, elbow:gElbowL} = mkArm(-1));
+  ({sh:gArmR, elbow:gElbowR} = mkArm(1));
   // 頭と髪
   girl.add(ball(0.34,skin,0,2.62,0));
   gHair = new THREE.Group(); gHair.position.set(0,2.70,0.05);
@@ -740,7 +752,18 @@ function animate(){
   gArmL.rotation.x = sw*amp;  gArmR.rotation.x = sw2*amp;
   gLegL.rotation.x = sw2*1.15*(state==='over'?0.15:1);
   gLegR.rotation.x = sw*1.15*(state==='over'?0.15:1);
-  if(!grounded){ gLegL.rotation.x=-0.9; gLegR.rotation.x=0.7; gArmL.rotation.x=-2.4; gArmR.rotation.x=-2.0; }
+  // 肘は90°前後を保ちつつ振る（綺麗なランナーのフォーム）
+  gElbowL.rotation.x = 1.25 + sw*0.30;
+  gElbowR.rotation.x = 1.25 + sw2*0.30;
+  // 膝：脚が後ろから前に出る局面で深く曲げ、蹴り出しで伸び切る
+  gKneeL.rotation.x = -Math.max(0, Math.sin(runPhase+0.7))*1.25;
+  gKneeR.rotation.x = -Math.max(0, Math.sin(runPhase+Math.PI+0.7))*1.25;
+  if(!grounded){
+    gLegL.rotation.x=-0.9; gLegR.rotation.x=0.7;
+    gArmL.rotation.x=-2.4; gArmR.rotation.x=-2.0;
+    gElbowL.rotation.x=0.25; gElbowR.rotation.x=0.25;   // 両手上げは肘を伸ばす
+    gKneeL.rotation.x=-0.35; gKneeR.rotation.x=-0.9;    // ハードル跳びの開脚
+  }
   const bob = grounded ? Math.abs(Math.cos(runPhase))*0.22 : 0;
   girl.position.set(playerX, playerY + bob, 0);
   const spdN = Math.max(0, Math.min(1,(speed-14)/20));       // 速度0..1
