@@ -94,7 +94,7 @@
 <div id="flash"></div>
 
 <div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
-<div id="version-label">v7</div>
+<div id="version-label">v8</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -901,16 +901,15 @@ function animate(){
     const wf = $('wipe-frame').getBoundingClientRect();
     const dpr = renderer.getPixelRatio();
     const wx = wf.left, wy = innerHeight - wf.bottom, ww = wf.width, wh = wf.height;
-    // くまの目線：距離が遠いほど後方から。お嬢さんは近づいた時だけ見える
+    // くまの2人称視点（v8）：俯瞰カメラで、くまとお嬢さんの実際の位置関係を見せる
     wipeCam.aspect = ww/wh; wipeCam.updateProjectionMatrix();
-    wipeCam.position.set(playerX*0.85 + Math.sin(gallop)*0.12,
-                         2.7 + Math.abs(Math.sin(gallop))*0.22,
-                         2.4 + gap*15);
-    wipeCam.lookAt(playerX, 1.7, -12);
-    wipeCam.rotation.z += Math.sin(gallop)*0.03;
-    const girlWas = girl.visible, bearWas = bear.visible;
-    girl.visible = gap < 0.52;
-    bear.visible = false;
+    const bearDist = 3.2 + gap*20;              // 実際の距離感
+    const bearWas = bear.visible;
+    const bearPosWas = bear.position.clone();
+    bear.visible = true;
+    bear.position.set(playerX*0.85, 0, bearDist);
+    wipeCam.position.set(playerX*0.6, 10.5, bearDist + 12.5);
+    wipeCam.lookAt(playerX*0.8, 0.8, bearDist*0.38);
     renderer.setScissorTest(true);
     renderer.setScissor(wx, wy, ww, wh);
     renderer.setViewport(wx, wy, ww, wh);
@@ -918,7 +917,7 @@ function animate(){
     renderer.render(scene, wipeCam);
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, innerWidth, innerHeight);
-    girl.visible = girlWas; bear.visible = bearWas;
+    bear.visible = bearWas; bear.position.copy(bearPosWas);
   }
 }
 init();
