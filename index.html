@@ -75,6 +75,10 @@
   #wipe-frame .tag{position:absolute;left:0;right:0;bottom:0;text-align:center;
     font-size:12px;font-weight:900;color:#fff8ec;background:rgba(94,59,27,.72);
     border-radius:0 0 9px 9px;padding:2px 0}
+  #menu-btn{position:fixed;left:12px;top:calc(104px + env(safe-area-inset-top));z-index:8;
+    width:44px;height:44px;border-radius:12px;border:3px solid #5e3b1b;display:none;
+    background:rgba(255,250,238,.92);font-size:20px;font-weight:900;color:#5e3b1b;cursor:pointer}
+  #pause{display:none}
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -93,8 +97,9 @@
 <div id="pop"></div>
 <div id="flash"></div>
 
+<button id="menu-btn">☰</button>
 <div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
-<div id="version-label">v12</div>
+<div id="version-label">v13</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -109,6 +114,12 @@
   <button id="start-btn" class="btn">逃げる！</button>
 </div>
 
+<div id="pause" class="overlay">
+  <div class="card"><h1>ひと休み</h1></div>
+  <button id="resume-btn" class="btn">再開</button>
+  <button id="pause-title-btn" class="btn" style="background:#2e4a7a;box-shadow:0 5px 0 #1d2f4d">タイトルにもどる</button>
+</div>
+
 <div id="over" class="overlay">
   <div class="card">
     <p id="earring">🐻「お嬢さん、お待ちなさい。<br>白い貝殻の小さなイヤリング」✨<br>――お届け完了。捕まった！</p>
@@ -116,6 +127,7 @@
     <div id="over-best">ベスト 0 m</div>
   </div>
   <button id="retry-btn" class="btn">もう一度逃げる！</button>
+  <button id="over-title-btn" class="btn" style="background:#2e4a7a;box-shadow:0 5px 0 #1d2f4d">タイトルにもどる</button>
 </div>
 
 <script type="module">
@@ -496,7 +508,7 @@ function resetRun(){
   playerY = 0; vy = 0; grounded = true; invincible = 0; shake = 0;
   slowTimer = 0; boostTimer = 0; spawnTimer = 1.2; appleTimer = 2.5;
   bearBoost = 0; bearBoostPending = -1; appleMissCooldown = 0;
-  baseSpeed = 15; speed = 0;
+  baseSpeed = 15; speed = 15;
   earringMesh.visible = false;
   girl.visible = true; bear.visible = true;
   updateHud();
@@ -509,6 +521,7 @@ function startGame(){
   $('hud').style.display = 'block';
   $('band').style.display = 'block';
   $('wipe-frame').style.display = 'block';
+  $('menu-btn').style.display = 'block';
   popText('スタコラサッサ！', '#2e4a7a');
 }
 function gameOver(){
@@ -531,6 +544,7 @@ function gameOver(){
     $('hud').style.display = 'none';
     $('band').style.display = 'none';
     $('wipe-frame').style.display = 'none';
+    $('menu-btn').style.display = 'none';
     $('over').style.display = 'flex';
   }, 1500);
 }
@@ -653,6 +667,30 @@ band.addEventListener('pointerup', ()=>{
   touch = null;
 });
 band.addEventListener('pointercancel', ()=>{ touch = null; });
+function toTitle(){
+  state = 'title';
+  clearField();
+  earringMesh.visible = false;
+  $('over').style.display = 'none';
+  $('pause').style.display = 'none';
+  $('hud').style.display = 'none';
+  $('band').style.display = 'none';
+  $('wipe-frame').style.display = 'none';
+  $('menu-btn').style.display = 'none';
+  $('title').style.display = 'flex';
+  bear.visible = true; girl.visible = true;
+}
+$('menu-btn').addEventListener('click', ()=>{
+  if(state!=='play') return;
+  state = 'pause';
+  $('pause').style.display = 'flex';
+});
+$('resume-btn').addEventListener('click', ()=>{
+  state = 'play';
+  $('pause').style.display = 'none';
+});
+$('pause-title-btn').addEventListener('click', toTitle);
+$('over-title-btn').addEventListener('click', toTitle);
 $('start-btn').addEventListener('click', startGame);
 $('retry-btn').addEventListener('click', startGame);
 addEventListener('resize', ()=>{
@@ -668,14 +706,12 @@ function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+  if(state==='pause'){ renderer.render(scene, camera); return; }
 
   if(state==='play'){
     elapsed += dt;
-    baseSpeed = Math.min(34, 15 + elapsed*0.30);
-    let target = baseSpeed;
-    if(slowTimer>0){ slowTimer-=dt; target *= 0.45; }
-    if(boostTimer>0){ boostTimer-=dt; target *= 1.35; }
-    speed += (target-speed) * Math.min(1, dt*3.2);
+    if(boostTimer>0) boostTimer -= dt;
+    speed += dt*0.30;   // v13：減衰なし・青天井で加速し続ける
     distance += speed*dt;
     // くまはじわじわ迫る（時間が経つほど速く）
     gap -= dt * (0.011 + elapsed*0.00045);
@@ -751,7 +787,7 @@ function animate(){
         o.hit = true; o.flying = true;
         o.vx = (o.mesh.position.x>=playerX?1:-1)*rand(4,8);
         o.vy = rand(8,12); o.vz = rand(2,6); o.spin = rand(6,11);
-        gap -= 0.32; slowTimer = 1.1; invincible = 1.4; shake = 0.55;
+        gap -= 0.32; speed = Math.max(12, speed - 6); invincible = 1.4; shake = 0.55;  // 衝突で一定速度減少
         popText(pick(['ドカーン！','いたっ！','うわぁ！','ゴツン！']), '#c0451f');
         spawnParticles(new THREE.Vector3(playerX,1.2,0), 0xe8a33d, 22, 3.4, 0.12, 0.7, -10, 5);
         spawnParticles(new THREE.Vector3(playerX,1.2,0), 0x8a5a2e, 14, 2.6, 0.13, 0.8, -10, 4);
@@ -781,6 +817,7 @@ function animate(){
       scene.remove(a.mesh); apples.splice(i,1);
       gap = Math.min(1, gap + 0.17);
       boostTimer = 1.3;
+      speed += 2.2;   // りんご加速は永続
       popText(pick(['加速！🍎','シャキーン！','もぐもぐ加速！','スタコラサッサ！']), '#d92b1f');
       spawnParticles(new THREE.Vector3(playerX,1.6,0), 0xffd94d, 20, 2.4, 0.10, 0.8, -2, 3.5);
       spawnParticles(new THREE.Vector3(playerX,1.6,0), 0xff8fa3, 12, 2.0, 0.09, 0.9, -2, 3);
