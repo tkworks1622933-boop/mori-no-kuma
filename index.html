@@ -99,16 +99,16 @@
 
 <button id="menu-btn">☰</button>
 <div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
-<div id="version-label">v13</div>
+<div id="version-label">v14</div>
 <div id="vignette"></div>
-<div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
+<div id="band"><div class="hint"><span>◀ スライドで横移動 ▶</span></div></div>
 
 <div id="title" class="overlay">
   <div class="card">
     <h1>もりの<span class="aka">くまさん</span></h1>
     <p class="sub">ある日 森の中 くまさんに出会った！<br>
     スタコラサッサと逃げ続けろ！<br>
-    スライドで横移動、タップでジャンプ。<br>
+    スライドで横移動して避け続けろ！<br>
     🍎で加速、ぶつかると減速。捕まったら…？</p>
   </div>
   <button id="start-btn" class="btn">逃げる！</button>
@@ -134,13 +134,13 @@
 import * as THREE from 'three';
 
 /* ================= 基本 ================= */
-const LANES = [-2.3, 0, 2.3];
+const LANES = [-3.6, -1.8, 0, 1.8, 3.6];   // v14：5レーン
 const SPAWN_Z = -78, KILL_Z = 11;
 let scene, camera, renderer, clock, wipeCam;
 let state = 'title';           // title / play / over
 let speed = 0, baseSpeed = 15, distance = 0, elapsed = 0;
 let gap = 0.75;                // くまとの距離 0..1
-let lane = 1, playerX = 0, playerY = 0, vy = 0, grounded = true;
+let lane = 2, playerX = 0, playerY = 0, vy = 0, grounded = true;
 let invincible = 0, shake = 0, slowTimer = 0, boostTimer = 0, runPhase = 0, landSquash = 0, camX = 0;
 let spawnTimer = 0, appleTimer = 3, landmarkTimer = 6, nextCheckpoint = 500;
 let bearBoost = 0, bearBoostPending = -1, appleMissCooldown = 0;
@@ -504,7 +504,7 @@ function clearField(){
 }
 function resetRun(){
   clearField();
-  distance = 0; elapsed = 0; gap = 0.75; lane = 1; playerX = 0; nextCheckpoint = 500; landmarkTimer = 5;
+  distance = 0; elapsed = 0; gap = 0.75; lane = 2; playerX = 0; nextCheckpoint = 500; landmarkTimer = 5;
   playerY = 0; vy = 0; grounded = true; invincible = 0; shake = 0;
   slowTimer = 0; boostTimer = 0; spawnTimer = 1.2; appleTimer = 2.5;
   bearBoost = 0; bearBoostPending = -1; appleMissCooldown = 0;
@@ -566,9 +566,11 @@ const OB_TYPES = [
 ];
 function spawnObstacle(){
   // 難易度：距離が伸びるほど2レーン塞ぎが増える（必ず1レーン空ける）
-  const two = distance > 260 && Math.random() < Math.min(0.55, (distance-260)/900);
-  const lanes = [0,1,2].sort(()=>Math.random()-0.5);
-  const n = two ? 2 : 1;
+  const r = Math.random();
+  const n = distance < 200 ? 1
+    : r < Math.min(0.35,(distance-200)/1400) ? 3
+    : r < 0.75 ? 2 : 1;
+  const lanes = [0,1,2,3,4].sort(()=>Math.random()-0.5);
   for(let i=0;i<n;i++){
     const def = pick(OB_TYPES);
     const mesh = buildObstacle(def.type);
@@ -580,7 +582,7 @@ function spawnObstacle(){
   }
 }
 function spawnApples(){
-  const l = Math.floor(Math.random()*3);
+  const l = Math.floor(Math.random()*5);
   for(let i=0;i<4;i++){
     const mesh = buildApple();
     mesh.position.set(LANES[l], 1.15, SPAWN_Z - i*3.2);
@@ -633,7 +635,7 @@ function buildLandmark(){
 /* ================= 入力 ================= */
 function moveLane(dir){
   if(state!=='play') return;
-  lane = Math.max(0, Math.min(2, lane+dir));
+  lane = Math.max(0, Math.min(4, lane+dir));
 }
 function jump(){
   if(state!=='play' || !grounded) return;
@@ -643,16 +645,13 @@ function jump(){
 addEventListener('keydown', e=>{
   if(e.key==='ArrowLeft' || e.key==='a') moveLane(-1);
   else if(e.key==='ArrowRight' || e.key==='d') moveLane(1);
-  else if(e.key==='ArrowUp' || e.key===' ' || e.key==='w'){ jump(); e.preventDefault(); }
+  
 });
 let touch = null;
 const band = document.body;   // v5：画面全体が操作領域
 band.addEventListener('pointerdown', e=>{
   if(state!=='play' || e.target.closest('button')) return;
-  touch = {x:e.clientX, y:e.clientY, t:performance.now(), moved:false, jumped:false};
-  // 70ms以内にスライドしなければジャンプ。先に離したら離した瞬間にジャンプ
-  const tk = touch;
-  setTimeout(()=>{ if(!tk.moved && !tk.jumped){ tk.jumped = true; jump(); } }, 70);
+  touch = {x:e.clientX, y:e.clientY, t:performance.now(), moved:false};
 });
 band.addEventListener('pointermove', e=>{
   if(!touch) return;
@@ -662,10 +661,7 @@ band.addEventListener('pointermove', e=>{
     touch.x = e.clientX; touch.moved = true;
   }
 });
-band.addEventListener('pointerup', ()=>{
-  if(touch && !touch.moved && !touch.jumped){ touch.jumped = true; jump(); }
-  touch = null;
-});
+band.addEventListener('pointerup', ()=>{ touch = null; });
 band.addEventListener('pointercancel', ()=>{ touch = null; });
 function toTitle(){
   state = 'title';
@@ -755,7 +751,7 @@ function animate(){
     tr.position.z += bgDz;
     if(tr.position.z > 12){
       tr.position.z = SPAWN_Z - rand(0,8);
-      tr.position.x = (tr.position.x<0?-1:1) * (Math.random()<0.16 ? rand(4.1,4.8) : rand(5.6,15));
+      tr.position.x = (tr.position.x<0?-1:1) * (Math.random()<0.16 ? rand(5.3,6.0) : rand(6.4,15));
     }
   }
   // 障害物
