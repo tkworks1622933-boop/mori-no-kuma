@@ -94,7 +94,7 @@
 <div id="flash"></div>
 
 <div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
-<div id="version-label">v10</div>
+<div id="version-label">v11</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -623,7 +623,7 @@ function moveLane(dir){
 }
 function jump(){
   if(state!=='play' || !grounded) return;
-  vy = 10.6; grounded = false;
+  vy = 12.2; grounded = false;
   spawnDust(playerX, 0.15, 0.4, 0.8);
 }
 addEventListener('keydown', e=>{
@@ -635,10 +635,10 @@ let touch = null;
 const band = document.body;   // v5：画面全体が操作領域
 band.addEventListener('pointerdown', e=>{
   if(state!=='play' || e.target.closest('button')) return;
-  touch = {x:e.clientX, y:e.clientY, t:performance.now(), moved:false};
-  // 90ms以内にスライドしなければジャンプ（指を離すまで待たない）
+  touch = {x:e.clientX, y:e.clientY, t:performance.now(), moved:false, jumped:false};
+  // 70ms以内にスライドしなければジャンプ。先に離したら離した瞬間にジャンプ
   const tk = touch;
-  setTimeout(()=>{ if(touch===tk && !tk.moved) jump(); }, 90);
+  setTimeout(()=>{ if(!tk.moved && !tk.jumped){ tk.jumped = true; jump(); } }, 70);
 });
 band.addEventListener('pointermove', e=>{
   if(!touch) return;
@@ -648,7 +648,10 @@ band.addEventListener('pointermove', e=>{
     touch.x = e.clientX; touch.moved = true;
   }
 });
-band.addEventListener('pointerup', ()=>{ touch = null; });
+band.addEventListener('pointerup', ()=>{
+  if(touch && !touch.moved && !touch.jumped){ touch.jumped = true; jump(); }
+  touch = null;
+});
 band.addEventListener('pointercancel', ()=>{ touch = null; });
 $('start-btn').addEventListener('click', startGame);
 $('retry-btn').addEventListener('click', startGame);
@@ -792,7 +795,7 @@ function animate(){
   /* --- お嬢さんの動き --- */
   playerX += (LANES[lane]-playerX) * Math.min(1, dt*16);
   if(!grounded){
-    vy -= 30*dt; playerY += vy*dt;
+    vy -= 40*dt; playerY += vy*dt;
     if(playerY<=0){ playerY=0; vy=0; grounded=true; landSquash=1; spawnDust(playerX,0.15,0.3,1.1); }
   }
   const runFreq = 9 + speed*0.62;               // v3：アニメだけ俊敏に
