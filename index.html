@@ -94,7 +94,7 @@
 <div id="flash"></div>
 
 <div id="wipe-frame"><div class="tag">🐻 くま視点</div></div>
-<div id="version-label">v11</div>
+<div id="version-label">v12</div>
 <div id="vignette"></div>
 <div id="band"><div class="hint"><span>◀ スライドで横移動 ／ タップでジャンプ ▶</span></div></div>
 
@@ -770,7 +770,7 @@ function animate(){
       a.passed = true;
       if(appleMissCooldown<=0 && bearBoost<=0 && bearBoostPending<0){
         appleMissCooldown = 4;
-        bearBoostPending = 0.6 + gap*3.2;   // 距離が遠いほど、くまが気づくまで時間がかかる
+        bearBoostPending = Math.max(0.15, (3.2 + gap*20 - 1.6) / (speed*1.75));  // りんごがくまに届くまでの時間
       }
     }
     if(state==='play' && !a.taken &&
@@ -850,16 +850,16 @@ function animate(){
   bKnees[1].rotation.x  =  0.30 + Math.max(0,Math.sin(gallop+Math.PI+1.25))*0.6;
   if(biped){
     // 二足歩行：体を起こして前脚を腕のように振る
-    bBody.position.y += (2.15 - bBody.position.y)*Math.min(1,dt*6);
-    bBody.rotation.x += (-0.95 - bBody.rotation.x)*Math.min(1,dt*6);
-    bLegs[0].rotation.x = Math.sin(gallop*1.15)*1.15 - 0.5;
-    bLegs[1].rotation.x = Math.sin(gallop*1.15+Math.PI)*1.15 - 0.5;
+    bBody.position.y += (2.05 - bBody.position.y)*Math.min(1,dt*6);
+    bBody.rotation.x += (0.88 - bBody.rotation.x)*Math.min(1,dt*6);   // 上半身を起こす
+    bLegs[0].rotation.x = Math.sin(gallop*1.15)*1.05 - 0.35;
+    bLegs[1].rotation.x = Math.sin(gallop*1.15+Math.PI)*1.05 - 0.35;
     bLegs[2].rotation.x = Math.sin(gallop*1.15+Math.PI)*1.0;
     bLegs[3].rotation.x = Math.sin(gallop*1.15)*1.0;
-    bHead.rotation.x = 0.85;
+    bHead.rotation.x = -0.75;   // 顔は前を向く
     // 腕振り＋肘曲げ、後脚は膝を曲げて走る
-    bElbows[0].rotation.x = 0.95 + Math.sin(gallop*1.15)*0.35;
-    bElbows[1].rotation.x = 0.95 + Math.sin(gallop*1.15+Math.PI)*0.35;
+    bElbows[0].rotation.x = 1.30 + Math.sin(gallop*1.15)*0.30;   // 肘90°で腕振り
+    bElbows[1].rotation.x = 1.30 + Math.sin(gallop*1.15+Math.PI)*0.30;
     bKnees[0].rotation.x  = -0.25 - Math.max(0,Math.sin(gallop*1.15+0.8))*0.95;
     bKnees[1].rotation.x  = -0.25 - Math.max(0,Math.sin(gallop*1.15+Math.PI+0.8))*0.95;
   } else {
@@ -946,8 +946,8 @@ function animate(){
     const bearPosWas = bear.position.clone();
     bear.visible = true;
     bear.position.set(playerX*0.85, 0, bearDist);
-    wipeCam.position.set(playerX*0.6, 10.5, bearDist + 12.5);
-    wipeCam.lookAt(playerX*0.8, 0.8, bearDist*0.38);
+    wipeCam.position.set(playerX*0.6, 9.0, bearDist + 11.5);
+    wipeCam.lookAt(playerX*0.8, 0.9, bearDist - 7);   // 注視点はくま基準で固定
     renderer.setScissorTest(true);
     renderer.setScissor(wx, wy, ww, wh);
     renderer.setViewport(wx, wy, ww, wh);
